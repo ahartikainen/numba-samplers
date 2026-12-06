@@ -1,0 +1,50 @@
+name: Lean proof verification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lean:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: proofs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install elan
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Verify pinned Lean toolchain
+        run: lean --version
+      - name: Download only the needed Mathlib cache
+        run: |
+          lake exe cache get Mathlib.Algebra.Group.Basic Mathlib.Algebra.Order.GroupWithZero.Basic \
+            Mathlib.MeasureTheory.Group.Prod Mathlib.MeasureTheory.Measure.WithDensity \
+            Mathlib.MeasureTheory.Measure.GiryMonad Mathlib.Analysis.SpecialFunctions.Exp \
+            Mathlib.Tactic.Ring Mathlib.Tactic.Linarith
+      - name: Build proof library
+        run: lake --wfail build
+      - name: Run executable Float reference demo
+        run: lake env lean --run Demo.lean
+      - name: Audit axiom dependencies
+        run: |
+          set -o pipefail
+          lake env lean Audit.lean | tee axiom-report.txt
+          python check_axioms.py axiom-report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lean-audit
+          path: |
+            proofs/axiom-report.txt
+            proofs/lake-manifest.json
+          if-no-files-found: warn
