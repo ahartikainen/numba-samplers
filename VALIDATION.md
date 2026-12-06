@@ -33,6 +33,33 @@ Gaussian normalization/covariance and the Lebesgue specialization remain
 open, as do convergence, RNG and refinement to Numba. No universal
 floating-point posterior-error bound is claimed.
 
-Independent external checker/Comparator and GitHub CI (including Windows,
-macOS and additional Python versions) were not executed. No new runtime
+At the time of the original local validation, independent external
+checker/Comparator and GitHub CI had not been executed. No new runtime
 dependencies, sampler optimization or external autodiff were added.
+
+## Independent-checking CI update (2026-12-06)
+
+The initial GitHub Lean and Python workflows passed at commit `946d47a`.
+The new verification-only update leaves all sampler sources, Lean declarations,
+and theorem and axiom inventories unchanged. It adds Linux Bubblewrap
+preflight, paranoid library checking, and strict frozen-baseline Comparator
+verification, with separate diagnostic artifacts. Python CI retains its
+existing Linux/macOS/Windows matrix.
+
+Local testing of the actual Lean 4.36.0 `leanexport` and Comparator used
+a minimal theorem `1 + 1 = 2` and a deliberately weakened version `True`.
+The mutation was rejected for mismatched theorem statements. Matching
+exports reached the kernel-checker stage but failed because the container
+denies a fresh `/proc` mount. This was only an export-based smoke test,
+not an independent verification of the sampler source. The expanded
+GitHub workflow has not yet run. The full HMC offline rebuild was not
+required for this verification-only change; the original Lean sources
+and recorded 90-declaration audit remain unmodified.
+
+Executed for this update on Linux, Python 3.13.5 and Ruff 0.17.6:
+
+- `ruff format --check .`: 30 files already formatted.
+- `ruff check .`: passed.
+- `python -m pytest -q`: 49 passed (including seven new baseline checks).
+- `bash -n proofs/ci_sandbox.sh`: passed.
+- Workflow YAML parsed locally; the GitHub-hosted run remains pending.

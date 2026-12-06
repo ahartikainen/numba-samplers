@@ -30,8 +30,9 @@ implementation steps and remaining obligations. The independent common
 `required-theorems.txt` locks the required names and the audit refuses
 missing, empty, duplicate or unexpected entries, or unapproved axioms.
 It does not check all possible theorem-statement changes; review those
-and the formal algorithm independently. The independent Comparator and
-external proof checker have not been run for this revision.
+and the formal algorithm independently. The independent check and frozen-baseline Comparator are now configured
+in GitHub CI; a successful full-library verdict is still pending. See
+[verification instructions](../proofs/README.md).
 
 ## Recorded verification
 
@@ -45,5 +46,8 @@ were run on Linux x86-64 using the checksum-verified offline bundle.
 checked all 90 declarations; the only axioms were standard Lean axioms
 `propext`, `Classical.choice`, `Quot.sound`. See the recorded output in
 [lean-audit-4.36.0.txt](lean-audit-4.36.0.txt). The demo also ran.
-The CI workflow repeats the build, demo and audit; GitHub CI has not yet
-run. Proofs apply to the checked source and assumptions, not later edits.
+The initial GitHub Lean and Python workflows passed at commit `946d47a`
+on 2026-12-06. The expanded workflow runs the original checks plus the
+paranoid library check and pinned baseline Comparator. Those additional
+checks have not yet passed on GitHub. Proofs apply to the checked source
+and assumptions, not later edits.

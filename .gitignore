@@ -12,3 +12,11 @@ dist/
 .lake/
 *.olean
 *.ilean
+
+# Generated proof-verification reports (committed historical audit is in docs/).
+/proofs/axiom-report.txt
+/proofs/sandbox-report.txt
+/proofs/independent-check-report.txt
+/proofs/baseline-commit.txt
+/proofs/baseline-build-report.txt
+/proofs/comparator-report.txt

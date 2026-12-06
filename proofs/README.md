@@ -67,3 +67,58 @@ The executable demo accepts explicit momentum and log-uniform inputs. It
 is not a PRNG or a proof of the host's compiler/runtime. See
 [`docs/formal-hmc.md`](../docs/formal-hmc.md) and
 [`docs/proof-status.md`](../docs/proof-status.md).
+
+
+### Independent verification (Linux)
+
+The GitHub workflow keeps the ordinary warning-free build, executable demo
+and exact 90-name axiom audit. It also runs the following separate gates:
+
+1. Install the distribution Bubblewrap package and verify a sandbox with a
+   new `/proc`, private network and all namespaces used by Lake. If Ubuntu
+   24.04 AppArmor blocks this, load the distribution's `bwrap-userns-restrict`
+   profile. Do not change global namespace restrictions, run the checker as
+   root or bypass the sandbox. `ci_sandbox.sh` is intended for a disposable
+   GitHub-hosted runner, not arbitrary developer machines.
+2. `lake check --paranoid` replays the default proof library using the Lean
+   kernel and the five bundled checkers: leanchecker-paranoid, lean4lean,
+   nanoda, con-leche and con-ron. Any failure fails CI.
+3. `compare_baseline.py` builds its configuration from a separately built,
+   trusted Git snapshot of the original project, commit
+   `946d47a7e172b45e18ab15ebea2727f7d8cf8cca`. The CI workflow extracts and
+   builds that commit in an independent directory with its pinned Mathlib
+   dependencies. The script exports the baseline with the exact additional
+   kernel roots required by Lake 4.36.0 and invokes
+   `lake comparator --paranoid --challenge-from-export=... --config=...`.
+   Lake builds and exports the **current solution** in its own sandbox, then
+   compares the frozen theorem statements and their referenced definitions,
+   checks axiom dependencies and invokes the bundled checkers. There are no
+   definition holes. The baseline's 90 mandatory names cannot be removed
+   from the current audit. New declarations are permitted and covered by
+   the current library check and audit when added to its inventory.
+
+The fixed Git reference makes this stronger than comparing the current
+project against a challenge that imports its current definitions. It is a
+strict regression contract, not a proof of all mathematical requirements,
+not a formal proof of Python/Numba, and not a security guarantee against
+someone who can also edit the workflow or trusted baseline. Legitimate
+changes to frozen definitions, theorem types or dependencies require an
+explicitly reviewed baseline change; keep the old contract where possible.
+
+For local Linux verification with a working Bubblewrap installation, first
+build the current proof project as above, then run `lake check --paranoid`.
+For the comparison, use a separate checkout of the exact baseline commit
+and build its `proofs/` directory using the same pinned toolchain and the
+normal instructions above. From the current `proofs/` directory run:
+
+```sh
+python compare_baseline.py /absolute/path/to/baseline/proofs /absolute/path/to/comparator-output
+```
+
+The output directory contains the challenge export and JSON configuration;
+CI uploads only the configuration and diagnostic logs, not the potentially
+large export. Do not treat a prebuilt solution export as a verification of
+current source. The offline container used for development cannot mount a
+new `/proc` in Bubblewrap; its failed sandbox tests are not a successful
+independent checker run. The new GitHub workflow must pass before claiming
+independent verification of the sampler library.

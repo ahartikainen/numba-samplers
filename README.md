@@ -36,7 +36,9 @@ python -m pytest -q
 
 The initial version has been tested with Python 3.13.5, NumPy 2.3.5 and Numba
 0.65.1 on Linux x86-64. CI also targets Windows and macOS, with Python
-3.12, 3.13 and 3.14. CI has not yet been run on GitHub.
+3.12, 3.13 and 3.14. The initial GitHub Python and Lean workflows passed
+on commit `946d47a`. Independent Lean checking and frozen-baseline
+comparison are configured on Ubuntu 24.04; their new CI verdicts are pending.
 
 ## Quick start
 
@@ -127,7 +129,7 @@ kernels until multiple concrete implementations need them.
 - [Verification and proof status](docs/proof-status.md)
 - [Validation, calibration and weakness discovery](docs/validation.md)
 - [Development roadmap and RMHMC research](docs/roadmap.md)
-- [Lean setup and axiom audit](proofs/README.md)
+- [Lean setup, axiom audit and independent verification](proofs/README.md)
 
 The mathematical documents are the human-facing specification. Lean
 formalizes selected theorems with stable identifiers. Proof status is kept

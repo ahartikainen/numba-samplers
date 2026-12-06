@@ -10,18 +10,25 @@ permissions:
 jobs:
   lean:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # Independently reviewed original HMC theorem/definition baseline.
+      BASELINE_COMMIT: 946d47a7e172b45e18ab15ebea2727f7d8cf8cca
     defaults:
       run:
         working-directory: proofs
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
       - name: Install elan
         run: |
-          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
-          sh elan-init.sh -y --default-toolchain none
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Verify pinned Lean toolchain
         run: lean --version
@@ -36,10 +43,38 @@ jobs:
       - name: Run executable Float reference demo
         run: lake env lean --run Demo.lean
       - name: Audit axiom dependencies
+        id: audit
         run: |
           set -o pipefail
           lake env lean Audit.lean | tee axiom-report.txt
           python check_axioms.py axiom-report.txt
+      - name: Install Bubblewrap and verify sandbox
+        id: sandbox
+        run: |
+          set -o pipefail
+          bash ci_sandbox.sh 2>&1 | tee sandbox-report.txt
+      - name: Independent proof-library verification (all bundled checkers)
+        id: independent
+        run: |
+          set -o pipefail
+          lake check --paranoid 2>&1 | tee independent-check-report.txt
+      - name: Compare frozen theorem statements and algorithm definitions
+        # A checker failure must not silently skip a useful separate verdict.
+        if: ${{ !cancelled() && steps.audit.outcome == 'success' && steps.sandbox.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          baseline_root=$(mktemp -d "$RUNNER_TEMP/sampler-baseline.XXXXXX")
+          git -C "$GITHUB_WORKSPACE" rev-parse --verify "$BASELINE_COMMIT^{commit}" | tee baseline-commit.txt
+          git -C "$GITHUB_WORKSPACE" archive "$BASELINE_COMMIT" proofs | tar -x -C "$baseline_root"
+          (
+            cd "$baseline_root/proofs"
+            lake exe cache get Mathlib.Algebra.Group.Basic Mathlib.Algebra.Order.GroupWithZero.Basic \
+              Mathlib.MeasureTheory.Group.Prod Mathlib.MeasureTheory.Measure.WithDensity \
+              Mathlib.MeasureTheory.Measure.GiryMonad Mathlib.Analysis.SpecialFunctions.Exp \
+              Mathlib.Tactic.Ring Mathlib.Tactic.Linarith
+            lake --wfail build
+          ) 2>&1 | tee baseline-build-report.txt
+          python compare_baseline.py "$baseline_root/proofs" "$RUNNER_TEMP/sampler-comparator" 2>&1 | tee comparator-report.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,4 +82,10 @@ jobs:
           path: |
             proofs/axiom-report.txt
             proofs/lake-manifest.json
+            proofs/sandbox-report.txt
+            proofs/independent-check-report.txt
+            proofs/baseline-commit.txt
+            proofs/baseline-build-report.txt
+            proofs/comparator-report.txt
+            ${{ runner.temp }}/sampler-comparator/comparator.json
           if-no-files-found: warn
